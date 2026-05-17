@@ -2,9 +2,15 @@ package com.sample.todoapp.login_registration
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.Log
 import android.util.Patterns
+import android.view.View
+import android.widget.ArrayAdapter
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.ViewModelProvider
@@ -13,6 +19,7 @@ import com.sample.todoapp.MainActivity
 import com.sample.todoapp.MyApp
 import com.sample.todoapp.R
 import com.sample.todoapp.databinding.ActivitySignUpBinding
+import com.sample.todoapp.databinding.ActvySignupBinding
 import java.util.Calendar
 import javax.inject.Inject
 
@@ -21,20 +28,48 @@ class SignUpActivity : AppCompatActivity() {
     @Inject
     lateinit var sharedPreferences: SharedPreferences
 
-    private lateinit var binding: ActivitySignUpBinding
+    private lateinit var binding: ActvySignupBinding
     private lateinit var viewModel: UserViewModel
     private var locTime: String = ""
+
+    val countryCodes = arrayOf(
+        "🇮🇳 +91",
+        "🇺🇸 +1",
+        "🇬🇧 +44",
+        "🇦🇺 +61",
+        "🇨🇦 +1",
+        "🇩🇪 +49",
+        "🇫🇷 +33",
+        "🇯🇵 +81"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         (application as MyApp).appComponent.inject(this)
 
         super.onCreate(savedInstanceState)
-        binding = ActivitySignUpBinding.inflate(layoutInflater)
+        binding = ActvySignupBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val lottie = findViewById<LottieAnimationView>(R.id.ivRegLogo)
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            countryCodes
+        )
+
+        binding.spinnerCountryCode.adapter = adapter
+
+        val selectedCode = binding.spinnerCountryCode.selectedItem.toString()
+        val mobile = binding.edtMobile.text.toString()
+
+        Toast.makeText(
+            this,
+            "$selectedCode $mobile",
+            Toast.LENGTH_SHORT
+        ).show()
+
+       /* val lottie = findViewById<LottieAnimationView>(R.id.ivRegLogo)
         lottie.setAnimation("schedule.json")
-        lottie.playAnimation()
+        lottie.playAnimation()*/
 
         viewModel = ViewModelProvider(this).get(UserViewModel::class.java)
 
@@ -47,11 +82,23 @@ class SignUpActivity : AppCompatActivity() {
             finish()
         }
 
-        binding.btnSignUp.setOnClickListener {
+        binding.edtPassword.addTextChangedListener(object : TextWatcher {
+
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+
+                checkPasswordStrength(s.toString())
+            }
+
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        binding.btnSignup.setOnClickListener {
             saveUserInfo()
         }
 
-        binding.tvSignIn.setOnClickListener {
+        binding.btnSignin.setOnClickListener {
             val i = Intent(this, SignInActivity::class.java)
             startActivity(i)
             finish()
@@ -61,9 +108,9 @@ class SignUpActivity : AppCompatActivity() {
 
     private fun saveUserInfo() {
         try {
-            val userName = binding.atvUsernameReg.text.toString()
-            val userEmail = binding.atvEmailReg.text.toString()
-            val userPassword = binding.atvPasswordReg.text.toString()
+            val userName = binding.edtUsername.text.toString()
+            val userEmail = binding.edtEmail.text.toString()
+            val userPassword = binding.edtPassword.text.toString()
 
             val c = Calendar.getInstance()
             val year = c.get(Calendar.YEAR)
@@ -80,9 +127,9 @@ class SignUpActivity : AppCompatActivity() {
             } else {
                 viewModel.insertUserInfo(this, userName, userEmail, userPassword, locTime)
                 Toast.makeText(this, "Registration successful", Toast.LENGTH_SHORT).show()
-                binding.atvUsernameReg.text?.clear()
-                binding.atvEmailReg.text?.clear()
-                binding.atvPasswordReg.text?.clear()
+                binding.edtUsername.text?.clear()
+                binding.edtEmail.text?.clear()
+                binding.edtPassword.text?.clear()
 
                 val i = Intent(this, SignInActivity::class.java)
                 startActivity(i)
@@ -91,6 +138,63 @@ class SignUpActivity : AppCompatActivity() {
 
         } catch (e: Exception) {
             Log.e("Error", "Error: ${e.message}")
+        }
+    }
+
+    private fun checkPasswordStrength(password: String) {
+
+        // Reset colors
+        binding.viewWeak.setBackgroundColor(Color.parseColor("#2B2B45"))
+        binding.viewMedium.setBackgroundColor(Color.parseColor("#2B2B45"))
+        binding.viewStrong.setBackgroundColor(Color.parseColor("#2B2B45"))
+
+        // Strong Password Regex
+        val strongRegex =
+            Regex("^(?=.*[A-Z])(?=.*[a-z])(?=.*\\d)(?=.*[@#\$%^&+=!]).{8,}$")
+
+        // Medium Password Regex
+        val mediumRegex =
+            Regex("^(?=.*[A-Za-z])(?=.*\\d).{6,}$")
+
+        when {
+
+            // Weak
+            password.length < 6 -> {
+
+                binding.viewWeak.setBackgroundColor(Color.RED)
+
+                binding.txtStrength.text = "Weak Password"
+                binding.txtStrength.setTextColor(Color.RED)
+            }
+
+            // Strong → GREEN
+            strongRegex.matches(password) -> {
+
+                binding.viewWeak.setBackgroundColor(Color.RED)
+                binding.viewMedium.setBackgroundColor(Color.YELLOW)
+                binding.viewStrong.setBackgroundColor(Color.GREEN)
+
+                binding.txtStrength.text = "Strong Password"
+                binding.txtStrength.setTextColor(Color.GREEN)
+            }
+
+            // Medium
+            mediumRegex.matches(password) -> {
+
+                binding.viewWeak.setBackgroundColor(Color.RED)
+                binding.viewMedium.setBackgroundColor(Color.YELLOW)
+
+                binding.txtStrength.text = "Medium Password"
+                binding.txtStrength.setTextColor(Color.YELLOW)
+            }
+
+            else -> {
+
+                binding.viewWeak.setBackgroundColor(Color.RED)
+
+                binding.txtStrength.text = "Weak Password"
+                binding.txtStrength.setTextColor(Color.RED)
+            }
         }
     }
 }

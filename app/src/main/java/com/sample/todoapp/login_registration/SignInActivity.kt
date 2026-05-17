@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.core.content.edit
 import com.sample.todoapp.MyApp
+import com.sample.todoapp.databinding.ActvySigninBinding
 import com.sample.todoapp.di.ViewModelFactory
 import javax.inject.Inject
 
@@ -31,11 +32,11 @@ class SignInActivity : AppCompatActivity() {
     lateinit var viewModelFactory: ViewModelFactory
     private lateinit var viewModel: UserViewModelNew
 
-    private lateinit var binding: ActivitySignInBinding
+    private lateinit var binding: ActvySigninBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivitySignInBinding.inflate(layoutInflater)
+        binding = ActvySigninBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         context = this@SignInActivity
