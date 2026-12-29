@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.sample.todoapp.data.TaskDatabase
 import com.sample.todoapp.data.entities.Item
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class ItemViewModel(application: Application): AndroidViewModel(application) {
@@ -15,28 +16,26 @@ class ItemViewModel(application: Application): AndroidViewModel(application) {
     private val _editToDo = MutableLiveData<Item?>()
 
     init {
-        //CoroutineScope(Dispatchers.Main).launch {
-            val dao = TaskDatabase.getInstance(application).itemDao()
-            repository = TaskRepository(dao)
-            allTodo = repository.allTasks
-        //}
+        val dao = TaskDatabase.getInstance(application).itemDao()
+        repository = TaskRepository(dao)
+        allTodo = repository.allTasks
     }
 
     fun updateToDo(item: Item) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.update(item)
         }
     }
 
     fun deleteToDo(item: Item) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.delete(item)
         }
     }
 
     fun jobStat(jobTitle: String) : LiveData<String> {
         val result = MutableLiveData<String>()
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val returnedrepo = repository.jobDuration(jobTitle)
             result.postValue(returnedrepo)
         }

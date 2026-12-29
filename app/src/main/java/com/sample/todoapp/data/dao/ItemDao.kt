@@ -25,4 +25,13 @@ interface ItemDao {
 
     @Delete
     suspend fun delete(item: Item)
+
+    @Query("""
+    UPDATE item_table
+    SET completionStatus = :status
+    WHERE id = :taskId""")
+    suspend fun updateTaskStatus(
+        taskId: Int,
+        status: String
+    )
 }

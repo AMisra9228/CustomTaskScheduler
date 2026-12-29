@@ -12,9 +12,9 @@ import com.sample.todoapp.login_registration.User
 import com.sample.todoapp.login_registration.UserDao
 
 @Database(
-    entities =[Info::class, Item::class, User::class],
-    version = 4,
-    exportSchema = false
+    entities = [Info::class, Item::class, User::class],
+    version = 5,
+    exportSchema = false,
 )
 abstract class TaskDatabase : RoomDatabase() {
 
@@ -22,10 +22,10 @@ abstract class TaskDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
     abstract fun userDao(): UserDao
 
-    companion object{
+    companion object {
 
         @Volatile
-        var  INSTANCE:TaskDatabase? = null
+        var INSTANCE: TaskDatabase? = null
 
         @Synchronized
         fun getInstance(context: Context): TaskDatabase{

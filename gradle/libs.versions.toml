@@ -16,6 +16,7 @@ truth="1.1.5"
 robolectricVersion = "4.10"
 google-services = "4.4.1"
 firebaseMessaging = "23.4.1"
+activityKtx = "1.8.0"
 
 
 [libraries]
@@ -34,6 +35,7 @@ truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
 kotlintest = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectricVersion" }
 firebasemessaging = { group = "com.google.firebase", name = "firebase-messaging", version.ref = "firebaseMessaging" }
+androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "activityKtx" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

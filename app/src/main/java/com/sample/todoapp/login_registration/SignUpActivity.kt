@@ -8,7 +8,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
 import android.util.Patterns
-import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
@@ -40,7 +39,7 @@ class SignUpActivity : AppCompatActivity() {
         "🇨🇦 +1",
         "🇩🇪 +49",
         "🇫🇷 +33",
-        "🇯🇵 +81"
+        "🇯🇵 +81",
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,20 +57,17 @@ class SignUpActivity : AppCompatActivity() {
 
         binding.spinnerCountryCode.adapter = adapter
 
-        val selectedCode = binding.spinnerCountryCode.selectedItem.toString()
-        val mobile = binding.edtMobile.text.toString()
-
-        Toast.makeText(
+        /*Toast.makeText(
             this,
             "$selectedCode $mobile",
             Toast.LENGTH_SHORT
-        ).show()
+        ).show()*/
 
        /* val lottie = findViewById<LottieAnimationView>(R.id.ivRegLogo)
         lottie.setAnimation("schedule.json")
         lottie.playAnimation()*/
 
-        viewModel = ViewModelProvider(this).get(UserViewModel::class.java)
+        viewModel = ViewModelProvider(this)[UserViewModel::class.java]
 
         val savedName = sharedPreferences.getString("user_name", "")
         val savedPwd = sharedPreferences.getString("pwd", "")

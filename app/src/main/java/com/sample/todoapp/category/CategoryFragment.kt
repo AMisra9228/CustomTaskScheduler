@@ -55,13 +55,10 @@ class CategoryFragment : Fragment() {
         binding.radioGroup1.setOnCheckedChangeListener(
             RadioGroup.OnCheckedChangeListener { group, checkedId ->
                 if(checkedId == R.id.radioButton1) {
-                    //Toast.makeText(context, "Low", Toast.LENGTH_SHORT).show()
                     taskPrio = "L"
                 } else if(checkedId == R.id.radioButton2) {
-                    //Toast.makeText(context, "Medium", Toast.LENGTH_SHORT).show()
                     taskPrio = "M"
                 } else {
-                    //Toast.makeText(context, "High", Toast.LENGTH_SHORT).show()
                     taskPrio = "H"
                 }
             })
@@ -74,7 +71,6 @@ class CategoryFragment : Fragment() {
 
                 context?.let { it1 ->
                     DatePickerDialog(it1, DatePickerDialog.OnDateSetListener { view, year, monthOfYear, dayOfMonth ->
-                        // Display Selected date in textbox
                         binding.taskDt.setText("" + dayOfMonth + " - " + (Integer.valueOf(monthOfYear) + 1) + " - " + year)
                         assgnDate = binding.taskDt.text.toString()
                     }, year, month, day).show()
@@ -93,22 +89,51 @@ class CategoryFragment : Fragment() {
         super.onCreateOptionsMenu(menu, inflater)
     }
 
-    private fun saveItemInfo() {
-        val taskName = binding.taskNameNew.text.toString()
-        val taskDescription = binding.taskDespNew.text.toString()
 
-        if(taskName.isEmpty() || taskDescription.isEmpty() || assgnDate.isEmpty()){
-            Toast.makeText(context, "Enter all details", Toast.LENGTH_SHORT).show()
+    private fun saveItemInfo() {
+
+        val taskName = binding.taskNameNew.text.toString().trim()
+        val taskDescription = binding.taskDespNew.text.toString().trim()
+
+        if (taskName.isEmpty() ||
+            taskDescription.isEmpty() ||
+            assgnDate.isEmpty() ||
+            taskPrio.isEmpty()
+        ) {
+            Toast.makeText(
+                context,
+                "Enter all details",
+                Toast.LENGTH_SHORT
+            ).show()
             return
-        } else {
-            Toast.makeText(context, "Task saved", Toast.LENGTH_SHORT).show()
-            categoryViewModel.insertData(taskName, taskDescription, taskPrio,assgnDate)
-            binding.taskNameNew.text?.clear()
-            binding.taskDespNew.text?.clear()
-            binding.radioGroup1.clearCheck()
-            binding.taskDt!!.text = ""
         }
+
+        // Every newly created task starts as Pending
+        val completionStatus = "P"
+
+        categoryViewModel.insertData(
+            taskName,
+            taskDescription,
+            taskPrio,
+            assgnDate,
+            completionStatus
+        )
+
+        Toast.makeText(
+            context,
+            "Task saved",
+            Toast.LENGTH_SHORT
+        ).show()
+
+        binding.taskNameNew.text?.clear()
+        binding.taskDespNew.text?.clear()
+        binding.radioGroup1.clearCheck()
+        binding.taskDt!!.text = ""
+
+        taskPrio = ""
+        assgnDate = ""
     }
+
 
     override fun onDestroyView() {
         super.onDestroyView()

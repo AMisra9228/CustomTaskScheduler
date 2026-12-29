@@ -9,48 +9,45 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.util.Patterns
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.Toast
 import androidx.annotation.RequiresPermission
 import androidx.core.app.ActivityCompat
 import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
 import com.sample.todoapp.R
 import com.sample.todoapp.common.Utility
 import com.sample.todoapp.data.TaskDatabase
 import com.sample.todoapp.databinding.FragAccBinding
-import com.sample.todoapp.databinding.FragmentAccountBinding
+import com.sample.todoapp.login_registration.User
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.apache.commons.net.ntp.NTPUDPClient
+import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.util.Date
-
 
 class AccountFragment : Fragment() {
 
     private var _binding: FragAccBinding? = null
     private val binding get() = _binding!!
     private lateinit var accountViewModel: AccountViewModel
+    private var currentUser: User? = null
 
     val TIME_SERVER: String = "time-a.nist.gov"
 
     private lateinit var bluetoothAdapter: BluetoothAdapter
     private lateinit var deviceList: ArrayList<String>
     private lateinit var arrayAdapter: ArrayAdapter<String>
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -81,7 +78,7 @@ class AccountFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
+    ): View {
 
         _binding = FragAccBinding.inflate(inflater, container, false)
 
@@ -98,19 +95,23 @@ class AccountFragment : Fragment() {
             deviceList
         )
 
-        /*binding.listView.adapter = arrayAdapter
+        loadSavedUserInfo()
 
-        binding.btnScan.setOnClickListener {
-            checkPermissionAndScan()
+        accountViewModel.getUserData().observe(viewLifecycleOwner) { user ->
+            if (user != null) {
+                currentUser = user
+                binding.userName.text = user.userName
+                binding.userMail.text = user.email ?: ""
+            }
         }
 
-        binding.btnSave.setOnClickListener {
-            saveInfo()
-            *//*CoroutineScope(Dispatchers.IO).launch {
-                //get network time
-                printTimes()
-            }*//*
-        }*/
+        binding.txtUpdateProfile.setOnClickListener {
+            findNavController().navigate(R.id.action_accountFragment_to_updateProfileFragment)
+        }
+
+        binding.btnEditProfile.setOnClickListener {
+            findNavController().navigate(R.id.action_accountFragment_to_updateProfileFragment)
+        }
 
         binding.btnSignOut.setOnClickListener {
             Utility().clearUserLoginData(requireContext())
@@ -119,27 +120,44 @@ class AccountFragment : Fragment() {
         return binding.root
     }
 
+    override fun onResume() {
+        super.onResume()
+        loadSavedUserInfo()
+    }
+
+    private fun loadSavedUserInfo() {
+        val prefs = requireContext().getSharedPreferences("UserLog", Context.MODE_PRIVATE)
+        val savedName = prefs.getString("user_name", null)
+        val savedEmail = prefs.getString("user_email", null)
+        val savedPhone = prefs.getString("user_phone", null)
+        val savedDesignation = prefs.getString("user_designation", null)
+        val savedAvatarPath = prefs.getString("user_avatar_path", null)
+
+        if (!savedName.isNullOrEmpty()) {
+            binding.userName.text = savedName
+        }
+        if (!savedEmail.isNullOrEmpty()) {
+            binding.userMail.text = savedEmail
+        }
+        if (!savedPhone.isNullOrEmpty()) {
+            binding.userPhone.text = savedPhone
+        }
+        if (!savedDesignation.isNullOrEmpty()) {
+            binding.userDesignation.text = savedDesignation
+        }
+        if (!savedAvatarPath.isNullOrEmpty()) {
+            val file = File(savedAvatarPath)
+            if (file.exists()) {
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+                binding.profileImage.setImageBitmap(bitmap)
+            }
+        }
+    }
+
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.item_menu, menu)
         super.onCreateOptionsMenu(menu, inflater)
     }
-
-    /*private fun saveInfo() {
-        val userName = binding.userName.text.toString()
-        val userMail = binding.userMail.text.toString()
-
-        if(userName.isEmpty() || userMail.isEmpty()){
-            Toast.makeText(context, "Enter all details", Toast.LENGTH_SHORT).show()
-            return
-        } else  if (!Patterns.EMAIL_ADDRESS.matcher(userMail).matches()) {
-            Toast.makeText(context, "Invalid Email", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
-            accountViewModel.insertData(userName, userMail)
-            binding.userName.text?.clear()
-            binding.userMail.text?.clear()
-        }
-    }*/
 
     @Throws(IOException::class)
     suspend fun printTimes() {
@@ -149,28 +167,12 @@ class AccountFragment : Fragment() {
             val timeInfo = timeClient.getTime(inetAddress)
             val returnTime = timeInfo.message.transmitTimeStamp.time
 
-            val time: Date = Date(returnTime)
+            val time = Date(returnTime)
             withContext(Dispatchers.Main) {
                 Log.e("getCurrentNetworkTime", "Time from $TIME_SERVER: $time")
-
-                Log.e("Local time", "Local time")
                 Log.e("Local time", "Current time: " + Date(System.currentTimeMillis()))
-                Log.e("Local time", "Time info: " + Date(timeInfo.returnTime))
-                Log.e(
-                    "Local time",
-                    "GetOriginateTimeStamp: " + Date(timeInfo.message.originateTimeStamp.time)
-                )
-
-                Log.e("NTP time", "Time from $TIME_SERVER: $time")
-
-                Log.e("Local time", "Time info: " + Date(timeInfo.message.receiveTimeStamp.time))
-                Log.e(
-                    "Local time",
-                    "GetOriginateTimeStamp: " + Date(timeInfo.message.transmitTimeStamp.time)
-                )
             }
         } catch (e: Exception) {
-            // Handle network errors
             withContext(Dispatchers.Main) {
                 Log.e("Error", "Error: ${e.message}")
             }
@@ -220,7 +222,6 @@ class AccountFragment : Fragment() {
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_SCAN)
     private fun startScan() {
-
         if (!hasAllPermissions()) {
             requestPermissions(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
@@ -255,7 +256,6 @@ class AccountFragment : Fragment() {
         Log.d("BT", "Discovery started: $started")
     }
 
-
     private fun hasAllPermissions(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             ActivityCompat.checkSelfPermission(
@@ -274,7 +274,6 @@ class AccountFragment : Fragment() {
         }
     }
 
-
     override fun onDestroyView() {
         super.onDestroyView()
         try {
@@ -282,5 +281,4 @@ class AccountFragment : Fragment() {
         } catch (_: Exception) { }
         _binding = null
     }
-
 }

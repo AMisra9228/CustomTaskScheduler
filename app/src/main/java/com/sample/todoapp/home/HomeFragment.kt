@@ -2,6 +2,7 @@ package com.sample.todoapp.home
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -11,29 +12,37 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.sample.todoapp.MainActivity
 import com.sample.todoapp.R
+import com.sample.todoapp.ai.AiAssistantActivity
 import com.sample.todoapp.common.Utility
 import com.sample.todoapp.data.entities.Item
 import com.sample.todoapp.databinding.FragmentHomeBinding
-import com.sample.todoapp.login_registration.SignInActivity
-import com.sample.todoapp.login_registration.SignUpActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
     private lateinit var taskViewModel: ItemViewModel
-    lateinit var adapter: ItemAdapter
-    lateinit var status: String
-    lateinit var duration: String
+    private lateinit var presentTaskAdapter: ItemAdapter
+    private lateinit var upcomingTaskAdapter: ItemAdapter
+    private lateinit var overdueTaskAdapter: ItemAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +53,7 @@ class HomeFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
+    ): View {
 
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
 
@@ -55,16 +64,17 @@ class HomeFragment : Fragment() {
                     true
                 }
 
+                R.id.aiAssitant -> {
+                    val intent = Intent(
+                        requireContext(),
+                        AiAssistantActivity::class.java
+                    )
+                    startActivity(intent)
+                    true
+                }
+
                 R.id.mnuLogout -> {
-
                     Utility().clearUserLoginData(requireContext())
-
-                    /*Toast.makeText(context, "Successfully logout", Toast.LENGTH_SHORT).show()
-                    activity?.let {
-                        val intent = Intent(it, SignUpActivity::class.java)
-                        it.startActivity(intent)
-                        it.finish()
-                    }*/
                     true
                 }
 
@@ -72,30 +82,32 @@ class HomeFragment : Fragment() {
             }
         }
 
-        // Setup RecyclerView
-        adapter = ItemAdapter(
-            onItemClick = { item ->
-                val jStatus = taskViewModel.jobStat(item.title)
-                if (jStatus.equals("Y")) {
-                    Toast.makeText(context, "Task is already completed", Toast.LENGTH_SHORT).show()
-                } else {
-                    showUpdateDialog(item)
-                }
-            },
-            onItemDelete = { item ->
-                taskViewModel.deleteToDo(item)
-            }
+        taskViewModel = ViewModelProvider(this)[ItemViewModel::class.java]
+
+        presentTaskAdapter = createTaskAdapter()
+        upcomingTaskAdapter = createTaskAdapter()
+        overdueTaskAdapter = createTaskAdapter()
+
+        val concatAdapter = ConcatAdapter(
+            SectionHeaderAdapter("Present Tasks"),
+            presentTaskAdapter,
+            SectionHeaderAdapter("Upcoming Tasks"),
+            upcomingTaskAdapter,
+            SectionHeaderAdapter("Overdue Tasks"),
+            overdueTaskAdapter
         )
-        binding.productsRv.layoutManager = LinearLayoutManager(context)
-        binding.productsRv.adapter = adapter
 
-        // Get the ViewModel
-        taskViewModel = ViewModelProvider(this).get(ItemViewModel::class.java)
+        binding.productsRv.layoutManager = LinearLayoutManager(requireContext()).apply {
+            initialPrefetchItemCount = 6
+        }
 
-        // Observe data from ViewModel
-        taskViewModel.allTodo.observe(viewLifecycleOwner, Observer { todos ->
-            todos?.let { adapter.submitList(it) }
-        })
+        binding.productsRv.adapter = concatAdapter
+
+        taskViewModel.allTodo.observe(viewLifecycleOwner) { todos ->
+            todos?.let {
+                arrangeTasksByDate(it)
+            }
+        }
 
         return binding.root
     }
@@ -106,77 +118,86 @@ class HomeFragment : Fragment() {
     }
 
     private fun showUpdateDialog(todo: Item) {
-        // Inflate the dialog view
-        val dialogView = layoutInflater.inflate(R.layout.dialog_update_todo, null)
+
+        val dialogView = layoutInflater.inflate(
+            R.layout.dialog_update_todo, null
+        )
+
         val titleEditText: EditText = dialogView.findViewById(R.id.editTextTitle)
         val descriptionEditText: EditText = dialogView.findViewById(R.id.editTextDes)
         val radioButtonLow: RadioButton = dialogView.findViewById(R.id.radioButton1)
         val radioButtonMedium: RadioButton = dialogView.findViewById(R.id.radioButton2)
         val radioButtonHigh: RadioButton = dialogView.findViewById(R.id.radioButton3)
-        var jobDuration : CheckBox = dialogView.findViewById(R.id.taskDuration)
+        val jobDuration: CheckBox = dialogView.findViewById(R.id.taskDuration)
+        val taskDate: TextView = dialogView.findViewById(R.id.taskDt)
+        val dateSelect: ImageView = dialogView.findViewById(R.id.dt_select)
 
-        if (todo.priority.equals("L")) {
-            radioButtonLow.isChecked = true
-            radioButtonMedium.isChecked = false
-            radioButtonHigh.isChecked = false
-            status = "L"
-        } else if (todo.priority.equals("M")) {
-            radioButtonMedium.isChecked = true
-            radioButtonLow.isChecked = false
-            radioButtonHigh.isChecked = false
-            status = "M"
-        } else {
-            radioButtonHigh.isChecked = true
-            radioButtonLow.isChecked = false
-            radioButtonMedium.isChecked = false
-            status = "H"
+        var status = todo.priority
+
+        when (todo.priority) {
+            "L" -> radioButtonLow.isChecked = true
+            "M" -> radioButtonMedium.isChecked = true
+            "H" -> radioButtonHigh.isChecked = true
         }
 
-        dialogView.findViewById<RadioGroup>(R.id.radioGroup1).setOnCheckedChangeListener(
-            RadioGroup.OnCheckedChangeListener { group, checkedId ->
-                if (checkedId == R.id.radioButton1) {
-                    //Toast.makeText(context, "Low", Toast.LENGTH_SHORT).show()
-                    status = "L"
-                } else if (checkedId == R.id.radioButton2) {
-                    //Toast.makeText(context, "Medium", Toast.LENGTH_SHORT).show()
-                    status = "M"
-                } else {
-                    //Toast.makeText(context, "High", Toast.LENGTH_SHORT).show()
-                    status = "H"
-                }
+        var duration = todo.jobStatus ?: "N"
+        jobDuration.isChecked = duration == "C"
 
-            })
+        jobDuration.setOnCheckedChangeListener { _, isChecked ->
+            duration = if (isChecked) "C" else "P"
+        }
+
+        dialogView.findViewById<RadioGroup>(R.id.radioGroup1)
+            .setOnCheckedChangeListener { _, checkedId ->
+                status = when (checkedId) {
+                    R.id.radioButton1 -> "L"
+                    R.id.radioButton2 -> "M"
+                    R.id.radioButton3 -> "H"
+                    else -> status
+                }
+            }
 
         titleEditText.setText(todo.title)
         descriptionEditText.setText(todo.description)
+        taskDate.text = todo.created
 
-        jobDuration.setOnClickListener(View.OnClickListener {
-            if (jobDuration.isChecked) {
-                duration = "Y"
-            } else {
-                duration = "N"
-            }
-        })
+        dateSelect.setOnClickListener {
+            val calendar = Calendar.getInstance()
+            val datePicker = DatePickerDialog(
+                requireContext(),
+                { _, year, month, dayOfMonth ->
+                    val selectedDate = String.format(
+                        Locale.getDefault(),
+                        "%02d-%02d-%04d",
+                        dayOfMonth,
+                        month + 1,
+                        year
+                    )
+                    taskDate.text = selectedDate
+                },
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)
+            )
+            datePicker.show()
+        }
 
-        /*if(jobDuration.isChecked) {
-            duration = "Y"
-        } else {
-            duration = "N"
-        }*/
-
+        taskDate.setOnClickListener {
+            dateSelect.performClick()
+        }
 
         val builder = AlertDialog.Builder(requireContext())
             .setTitle("Update Todo")
             .setView(dialogView)
             .setPositiveButton("Save") { _, _ ->
-                val updatedTitle = titleEditText.text.toString()
                 val updatedTodo = todo.copy(
-                    title = updatedTitle,
+                    title = titleEditText.text.toString(),
                     description = descriptionEditText.text.toString(),
                     priority = status,
+                    created = taskDate.text.toString(),
                     jobStatus = duration
                 )
-                taskViewModel.updateToDo(updatedTodo) // Call ViewModel to update the task
+                taskViewModel.updateToDo(updatedTodo)
             }
             .setNegativeButton("Cancel", null)
 
@@ -186,5 +207,84 @@ class HomeFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun createTaskAdapter(): ItemAdapter {
+        return ItemAdapter(
+            onItemClick = { item ->
+                if (item.completionStatus == "C") {
+                    Toast.makeText(
+                        requireContext(),
+                        "Task is already completed",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    showUpdateDialog(item)
+                }
+            },
+            onItemDelete = { item ->
+                taskViewModel.deleteToDo(item)
+            },
+            onTaskCompletionChanged = { item, isChecked ->
+                val newStatus = if (isChecked) "C" else "P"
+                if (item.completionStatus != newStatus) {
+                    val updatedTodo = item.copy(completionStatus = newStatus)
+                    taskViewModel.updateToDo(updatedTodo)
+                }
+            }
+        )
+    }
+
+    private fun arrangeTasksByDate(todos: List<Item>) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Default) {
+            val dateFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).apply {
+                isLenient = false
+            }
+
+            val todayStr = dateFormat.format(Date())
+            val todayTime = try {
+                dateFormat.parse(todayStr)?.time ?: System.currentTimeMillis()
+            } catch (_: Exception) {
+                System.currentTimeMillis()
+            }
+
+            data class TaskWithTimestamp(val task: Item, val timestamp: Long)
+
+            val presentTasks = mutableListOf<TaskWithTimestamp>()
+            val upcomingTasks = mutableListOf<TaskWithTimestamp>()
+            val overdueTasks = mutableListOf<TaskWithTimestamp>()
+
+            todos.forEach { task ->
+                val rawDate = task.created?.trim()?.replace(" ", "") ?: ""
+                val timestamp = try {
+                    dateFormat.parse(rawDate)?.time ?: Long.MAX_VALUE
+                } catch (_: Exception) {
+                    Long.MAX_VALUE
+                }
+
+                val itemWithTime = TaskWithTimestamp(task, timestamp)
+
+                when {
+                    timestamp == Long.MAX_VALUE -> upcomingTasks.add(itemWithTime)
+                    timestamp < todayTime -> overdueTasks.add(itemWithTime)
+                    timestamp == todayTime -> presentTasks.add(itemWithTime)
+                    else -> upcomingTasks.add(itemWithTime)
+                }
+            }
+
+            overdueTasks.sortBy { it.timestamp }
+            presentTasks.sortBy { it.timestamp }
+            upcomingTasks.sortBy { it.timestamp }
+
+            val presentList = presentTasks.map { it.task }
+            val upcomingList = upcomingTasks.map { it.task }
+            val overdueList = overdueTasks.map { it.task }
+
+            withContext(Dispatchers.Main) {
+                presentTaskAdapter.submitList(presentList)
+                upcomingTaskAdapter.submitList(upcomingList)
+                overdueTaskAdapter.submitList(overdueList)
+            }
+        }
     }
 }

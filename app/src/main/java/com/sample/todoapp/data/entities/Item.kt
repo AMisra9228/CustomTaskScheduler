@@ -10,5 +10,6 @@ data class Item(var title: String,
                 var created: String?,
                 var jobStatus: String?,
                 @PrimaryKey(autoGenerate = true)
-                var id: Int? = null
+                var id: Int? = null,
+                val completionStatus: String = "P"
 )

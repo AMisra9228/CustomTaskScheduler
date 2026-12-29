@@ -7,7 +7,6 @@ import kotlinx.coroutines.withContext
 class ProductDataStorage {
 
     val productList = ArrayList<Product>()
-    var listSize = "0"
     suspend fun addProductsToList(): List<Product> = withContext(Dispatchers.IO) {
 
         val p1 = Product(
